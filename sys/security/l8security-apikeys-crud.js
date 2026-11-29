@@ -23,6 +23,28 @@ limitations under the License.
     var DEFAULT_LIFETIME_DAYS = 90;
     var SECONDS_PER_DAY = 86400;
 
+    // The POST answers empty, like every other service; the new record, with
+    // its key, arrives in the websocket push of the add (Live Updates).
+    var KEY_PUSH_TIMEOUT_MS = 10000;
+
+    function awaitCreatedKey(userId, name) {
+        var unsubscribe = function() {};
+        var timer = null;
+        var promise = new Promise(function(resolve) {
+            unsubscribe = Layer8DWebSocket.subscribe('L8ApiKey', function(msg) {
+                var r = msg && msg.record;
+                if (msg.action === 'add' && r && r.key && r.userId === userId && r.name === name) {
+                    resolve(r.key);
+                }
+            });
+            timer = setTimeout(function() { resolve(''); }, KEY_PUSH_TIMEOUT_MS);
+        });
+        return {
+            promise: promise.then(function(key) { unsubscribe(); clearTimeout(timer); return key; }),
+            cancel: function() { unsubscribe(); clearTimeout(timer); }
+        };
+    }
+
     function endpointOf(service) {
         return Layer8DConfig.resolveEndpoint(service.endpoint);
     }
@@ -117,23 +139,25 @@ limitations under the License.
         }
         var days = parseInt(body.querySelector('#l8sys-apikey-lifetime').value, 10) || DEFAULT_LIFETIME_DAYS;
         var data = {
+            userId: sessionStorage.getItem('currentUser') || '',
             name: fields.name,
             description: fields.description,
             expiresAt: Math.floor(Date.now() / 1000) + days * SECONDS_PER_DAY
         };
 
-        var result;
+        var pushed = awaitCreatedKey(data.userId, data.name);
         try {
-            result = await Layer8DForms.saveRecord(endpointOf(service), data, false);
+            await Layer8DForms.saveRecord(endpointOf(service), data, false);
         } catch (e) {
+            pushed.cancel();
             Layer8DNotification.error('Error creating API key: ' + e.message);
             return;
         }
         Layer8DPopup.close();
-        var key = result && result.list && result.list[0] ? result.list[0].key : '';
+        var key = await pushed.promise;
         if (!key) {
-            console.error('API key create: the response has no list[0].key', result);
-            Layer8DNotification.error('The API key was created, but the server did not return it');
+            console.error('API key create: no websocket push of the new key');
+            Layer8DNotification.error('The API key was created, but its key did not arrive');
             L8Sys.refreshCurrentTable();
             return;
         }
