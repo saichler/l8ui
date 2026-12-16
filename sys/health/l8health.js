@@ -28,14 +28,17 @@ limitations under the License.
     // Column definitions with filterKey for server-side filtering
     var columns = [
         { key: 'service', label: 'Service', filterKey: 'alias', sortKey: 'alias' },
-        { key: 'rx', label: 'RX', filterKey: 'stats.rxMsgCount', sortKey: 'stats.rxMsgCount' },
-        { key: 'rxData', label: 'RX Data', filterKey: 'stats.rxDataCont', sortKey: 'stats.rxDataCont' },
-        { key: 'tx', label: 'TX', filterKey: 'stats.txMsgCount', sortKey: 'stats.txMsgCount' },
-        { key: 'txData', label: 'TX Data', filterKey: 'stats.txDataCount', sortKey: 'stats.txDataCount' },
-        { key: 'memory', label: 'Memory', filterKey: 'stats.memoryUsage', sortKey: 'stats.memoryUsage' },
-        { key: 'cpuPercent', label: 'CPU %', filterKey: 'stats.cpuUsage', sortKey: 'stats.cpuUsage' },
-        { key: 'upTime', label: 'Up Time', filterKey: 'startTime', sortKey: 'startTime' },
-        { key: 'lastPulse', label: 'Last Pulse', filterKey: 'stats.lastMsgTime', sortKey: 'stats.lastMsgTime' }
+        { key: 'rx', label: 'RX', filterKey: 'stats.rxMsgCount', sortKey: 'stats.rxMsgCount', type: 'number' },
+        // Shown as MB / time / %, stored as bytes, milliseconds or a decimal: a filter can't
+        // match what is shown, and a decimal (CPU %) crashed vnet's in-memory query
+        // (l8ql has no float comparator), so these have no filter.
+        { key: 'rxData', label: 'RX Data', filterKey: 'stats.rxDataCont', sortKey: 'stats.rxDataCont', filterable: false },
+        { key: 'tx', label: 'TX', filterKey: 'stats.txMsgCount', sortKey: 'stats.txMsgCount', type: 'number' },
+        { key: 'txData', label: 'TX Data', filterKey: 'stats.txDataCount', sortKey: 'stats.txDataCount', filterable: false },
+        { key: 'memory', label: 'Memory', filterKey: 'stats.memoryUsage', sortKey: 'stats.memoryUsage', filterable: false },
+        { key: 'cpuPercent', label: 'CPU %', filterKey: 'stats.cpuUsage', sortKey: 'stats.cpuUsage', filterable: false },
+        { key: 'upTime', label: 'Up Time', filterKey: 'startTime', sortKey: 'startTime', filterable: false },
+        { key: 'lastPulse', label: 'Last Pulse', filterKey: 'stats.lastMsgTime', sortKey: 'stats.lastMsgTime', filterable: false }
     ];
 
     // Get health endpoint using shared config

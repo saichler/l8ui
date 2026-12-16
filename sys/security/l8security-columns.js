@@ -110,10 +110,16 @@ limitations under the License.
         ...col.col('name', 'Name'),
         ...col.custom('type', 'Type', function(item) {
             return INTEGRATION_TYPE_NAMES[item.type] || String(item.type || '');
+        }).map(function(c) {
+            // the filter lists the type names and sends the number (a text filter on a number fails)
+            c.enumValues = { smtp: 1, webhook: 2, slack: 3, pagerduty: 4, custom: 5 };
+            return c;
         }),
         ...col.col('host', 'Host'),
-        ...col.custom('port', 'Port', function(item) { return item.port ? String(item.port) : ''; }),
-        ...col.custom('useTls', 'TLS', function(item) { return item.useTls ? 'Yes' : 'No'; }),
+        ...col.custom('port', 'Port', function(item) { return item.port ? String(item.port) : ''; })
+            .map(function(c) { c.type = 'number'; return c; }),
+        ...col.custom('useTls', 'TLS', function(item) { return item.useTls ? 'Yes' : 'No'; })
+            .map(function(c) { c.type = 'boolean'; return c; }),
         ...col.col('fromAddress', 'From Address'),
         ...col.col('fromName', 'From Name'),
     ];

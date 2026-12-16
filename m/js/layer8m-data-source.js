@@ -71,25 +71,13 @@ limitations under the License.
                 if (this.filterColumn) {
                     const column = this.columns.find(c => c.key === this.filterColumn);
                     if (column) {
-                        const filterKey = column.filterKey || column.key;
-                        let queryValue;
-
-                        if (column.enumValues) {
-                            const enumValue = Layer8MUtils.matchEnumValue
-                                ? Layer8MUtils.matchEnumValue(this.filterValue, column.enumValues)
-                                : this._matchEnumValue(this.filterValue, column.enumValues);
-                            if (enumValue !== null) {
-                                queryValue = enumValue;
-                            } else {
-                                isInvalid = true;
-                            }
-                        } else {
-                            queryValue = `${this.filterValue}*`;
-                        }
-
-                        if (queryValue !== undefined) {
-                            whereConditions.push(`${filterKey}=${queryValue}`);
-                        }
+                        // same per-type filter as the desktop table (number, money, date, name, ...)
+                        const match = (v, e) => Layer8MUtils.matchEnumValue
+                            ? Layer8MUtils.matchEnumValue(v, e) : this._matchEnumValue(v, e);
+                        const r = Layer8QueryBuilder.columnConditions(column, this.filterValue, match);
+                        if (r.invalid) isInvalid = true;
+                        whereConditions.push(...r.conditions);
+                        if (r.orGroup) whereConditions.push(r.orGroup);   // last: see columnConditions
                     }
                 } else {
                     whereConditions.push(`Id=${this.filterValue}*`);

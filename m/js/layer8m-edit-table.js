@@ -83,7 +83,7 @@ limitations under the License.
                     <div class="mobile-edit-table-filter-row">
                         <select class="mobile-edit-table-column-select">
                             <option value="">All Columns</option>
-                            ${this.config.columns.map(col => `
+                            ${this.config.columns.filter(col => col.filterable !== false).map(col => `
                                 <option value="${col.key}" ${this.filterColumn === col.key ? 'selected' : ''}>
                                     ${Layer8MUtils.escapeHtml(col.label)}
                                 </option>

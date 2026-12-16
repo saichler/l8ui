@@ -79,6 +79,7 @@ limitations under the License.
                 label: label || this._toTitleCase(key),
                 sortKey: key,
                 filterKey: key,
+                type: 'number',
                 align: 'right'
             }];
         },

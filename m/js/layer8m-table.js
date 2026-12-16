@@ -115,23 +115,12 @@ limitations under the License.
                 if (this.filterColumn) {
                     const column = this.config.columns.find(c => c.key === this.filterColumn);
                     if (column) {
-                        const filterKey = column.filterKey || column.key;
-                        let queryValue;
-
-                        if (column.enumValues) {
-                            const enumValue = this._matchEnumValue(this.filterValue, column.enumValues);
-                            if (enumValue !== null) {
-                                queryValue = enumValue;
-                            } else {
-                                isInvalid = true;
-                            }
-                        } else {
-                            queryValue = `${this.filterValue}*`;
-                        }
-
-                        if (queryValue !== undefined) {
-                            filterConditions.push(`${filterKey}=${queryValue}`);
-                        }
+                        // same per-type filter as the desktop table (number, money, date, name, ...)
+                        const r = Layer8QueryBuilder.columnConditions(column, this.filterValue,
+                            (v, e) => this._matchEnumValue(v, e));
+                        if (r.invalid) isInvalid = true;
+                        filterConditions.push(...r.conditions);
+                        if (r.orGroup) filterConditions.push(r.orGroup);   // last: see columnConditions
                     }
                 } else {
                     filterConditions.push(`Id=${this.filterValue}*`);
@@ -344,7 +333,7 @@ limitations under the License.
         }
 
         _renderFilters() {
-            const opts = this.config.columns.map(col => `<option value="${col.key}" ${this.filterColumn === col.key ? 'selected' : ''}>${Layer8MUtils.escapeHtml(col.label)}</option>`).join('');
+            const opts = this.config.columns.filter(col => col.filterable !== false).map(col => `<option value="${col.key}" ${this.filterColumn === col.key ? 'selected' : ''}>${Layer8MUtils.escapeHtml(col.label)}</option>`).join('');
             return `<div class="mobile-table-filters"><div class="mobile-table-filter-row"><select class="mobile-table-column-select"><option value="">All Columns</option>${opts}</select><input type="text" class="mobile-table-search-input ${this.isInvalidFilter ? 'invalid' : ''}" placeholder="${Layer8MUtils.escapeHtml(this.config.searchPlaceholder)}" value="${Layer8MUtils.escapeHtml(this.filterValue)}"></div></div>`;
         }
 

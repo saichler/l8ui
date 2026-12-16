@@ -155,12 +155,26 @@ Layer8DTable.prototype.renderHeaders = function() {
     return headers;
 };
 
+// Placeholder of a column's text filter: how to type a number, an amount or a day.
+Layer8DTable.filterHint = function(col) {
+    if (col.type === 'number') return '5, >5, <=5';
+    if (col.type === 'money') return '$18, >20';
+    if (col.type === 'date' || col.type === 'datetime') {
+        const fmt = (typeof Layer8DConfig !== 'undefined' && Layer8DConfig.getDateFormat)
+            ? String(Layer8DConfig.getDateFormat()).toLowerCase() : 'mm/dd/yyyy';
+        return fmt + ', >' + fmt;
+    }
+    return 'Filter...';
+};
+
 // Render filter row
 Layer8DTable.prototype.renderFilterRow = function() {
     if (!this.filterable) return '';
 
     let filterCells = this.columns.map(col => {
         const filterValue = this.filters[col.key] || '';
+        // a column that can't be filtered gets no filter box
+        if (col.filterable === false) return '<th class="l8-table-filter"></th>';
         // enumValues: { 'active': 1, 'draft': 2 } — filter sends the string key
         if (col.enumValues && typeof col.enumValues === 'object') {
             let options = `<option value="">All</option>`;
@@ -197,7 +211,7 @@ Layer8DTable.prototype.renderFilterRow = function() {
         }
         return `<th class="l8-table-filter">
             <input type="text" class="l8-filter-input" data-column="${col.key}"
-                   value="${Layer8DUtils.escapeAttr(filterValue)}" placeholder="Filter...">
+                   value="${Layer8DUtils.escapeAttr(filterValue)}" placeholder="${Layer8DUtils.escapeAttr(Layer8DTable.filterHint(col))}">
         </th>`;
     }).join('');
 
