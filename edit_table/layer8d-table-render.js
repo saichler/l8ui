@@ -255,14 +255,14 @@ Layer8DTable.prototype.renderRow = function(item, index) {
             const isUp = this.getItemState(item);
             const emoji = isUp ? '⏹️' : '▶️';
             const title = isUp ? 'Stop' : 'Start';
-            toggleBtn = `<button class="l8-btn l8-btn-toggle l8-btn-small" data-action="toggle" data-id="${Layer8DUtils.escapeAttr(itemId)}" title="${title}">${emoji}</button>`;
+            toggleBtn = `<button type="button" class="l8-btn l8-btn-toggle l8-btn-small" data-action="toggle" data-id="${Layer8DUtils.escapeAttr(itemId)}" title="${title}">${emoji}</button>`;
         }
         cells += `
             <td>
                 <div class="l8-action-btns">
                     ${toggleBtn}
-                    ${this.onEdit ? `<button class="l8-btn l8-btn-small" data-action="edit" data-id="${Layer8DUtils.escapeAttr(itemId)}">Edit</button>` : ''}
-                    ${this.onDelete ? `<button class="l8-btn l8-btn-danger l8-btn-small" data-action="delete" data-id="${Layer8DUtils.escapeAttr(itemId)}">Delete</button>` : ''}
+                    ${this.onEdit ? `<button type="button" class="l8-btn l8-btn-small" data-action="edit" data-id="${Layer8DUtils.escapeAttr(itemId)}">Edit</button>` : ''}
+                    ${this.onDelete ? `<button type="button" class="l8-btn l8-btn-danger l8-btn-small" data-action="delete" data-id="${Layer8DUtils.escapeAttr(itemId)}">Delete</button>` : ''}
                 </div>
             </td>
         `;

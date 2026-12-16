@@ -177,6 +177,9 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
                     if (fieldDef.referenceConfig.postFilter) {
                         config.postFilter = fieldDef.referenceConfig.postFilter;
                     }
+                    if (fieldDef.referenceConfig.onChange) {
+                        config.onChange = fieldDef.referenceConfig.onChange;
+                    }
                 }
             }
 

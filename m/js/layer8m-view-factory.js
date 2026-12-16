@@ -59,7 +59,7 @@ limitations under the License.
             // except a customInit one like groups-view-m.js's own direct
             // `new Layer8MTable`) had no way to set an initial sort order.
             defaultSort: options.defaultSort || null,
-            statusField: options.statusField || 'status',
+            statusField: options.statusField !== undefined ? options.statusField : 'status',
             addButtonText: options.addButtonText,
             getItemId: options.getItemId,
             onAdd: options.onAdd,

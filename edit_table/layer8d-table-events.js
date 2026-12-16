@@ -81,7 +81,8 @@ Layer8DTable.prototype.attachEventListeners = function() {
 
     this.container.querySelectorAll('[data-action="delete"]').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const id = e.target.dataset.id;
+            e.stopPropagation();
+            const id = e.target.closest('[data-id]') ? e.target.closest('[data-id]').dataset.id : e.target.dataset.id;
             if (this.onDelete) this.onDelete(id);
         });
     });

@@ -239,7 +239,7 @@ limitations under the License.
         document.removeEventListener('keydown', modal.escHandler);
 
         // Animate out
-        modal.overlay.classList.add('closing');
+        modal.overlay.classList.add('closing', 'stacked');
 
         setTimeout(function() {
             modal.overlay.remove();
