@@ -160,6 +160,8 @@
     function quoteList(values) { return '[' + values.join(',') + ']'; }
 
     // names resolves user IDs to full names, batched and cached for the session.
+    // A user who may not read L8User (a view-only role) keeps the IDs as names:
+    // a refused lookup must not reject, or the app ends the session over it.
     Api.prototype.names = function(userIds) {
         var self = this;
         var missing = userIds.filter(function(id) { return id && !(id in self._names); });
@@ -169,7 +171,8 @@
             .then(function(users) {
                 users.forEach(function(u) { self._names[u.userId] = u.fullName || u.userId; });
                 return self._names;
-            });
+            })
+            .catch(function() { return self._names; });
     };
 
     Api.prototype.name = function(userId) {
