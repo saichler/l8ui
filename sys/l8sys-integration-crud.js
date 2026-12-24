@@ -76,6 +76,9 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
                 value = el.checked;
             } else if (el.type === 'number') {
                 value = el.value ? parseInt(el.value, 10) : 0;
+            } else if (key === 'type') {
+                // An enum: the server refuses its number as a string.
+                value = parseInt(el.value, 10) || 0;
             } else {
                 value = el.value;
             }
@@ -109,6 +112,7 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
                     return false;
                 }
                 return Layer8DForms.saveRecord(endpoint, data, false).then(function() {
+                    Layer8DPopup.close();
                     Layer8DNotification.success('Integration Config saved');
                     L8Sys.refreshCurrentTable();
                 }).catch(function(e) {
@@ -139,6 +143,7 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
                         return false;
                     }
                     return Layer8DForms.saveRecord(endpoint, data, true).then(function() {
+                        Layer8DPopup.close();
                         Layer8DNotification.success('Integration Config saved');
                         L8Sys.refreshCurrentTable();
                     }).catch(function(e) {

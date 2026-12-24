@@ -13,6 +13,21 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
     // Get the active table from the main module
     const getActiveTable = () => window._Layer8MNavActiveTable;
 
+    // The save replaces the record. A form that edits part of a nested value
+    // ('attributes.username') keeps the entries it has no field for.
+    function keepNestedSiblings(data, record, formDef) {
+        (formDef.sections || []).forEach(section => (section.fields || []).forEach(field => {
+            const path = field.key.split('.');
+            let to = data, from = record;
+            for (let i = 0; i < path.length - 1; i++) {
+                to = to && to[path[i]];
+                from = from && from[path[i]];
+                if (!to || !from || typeof to !== 'object' || typeof from !== 'object') return;
+                Object.keys(from).forEach(key => { if (!(key in to)) to[key] = from[key]; });
+            }
+        }));
+    }
+
     window.Layer8MNavCrud = {
         /**
          * Show record details modal (read-only)
@@ -129,6 +144,7 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 
                     if (isEdit) {
                         data[serviceConfig.idField] = recordData[serviceConfig.idField];
+                        keepNestedSiblings(data, recordData, formDef);
                     }
 
                     try {

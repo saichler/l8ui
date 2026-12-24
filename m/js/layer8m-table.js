@@ -156,6 +156,7 @@ limitations under the License.
             try {
                 const body = encodeURIComponent(JSON.stringify(this._queryBody(query)));
                 const response = await Layer8MAuth.get(this.config.endpoint + '?body=' + body);
+                if (this._destroyed) return;
 
                 let totalCount = this.config.totalCount;
                 if (page === 1 && response.metadata?.keyCount?.counts) {
@@ -179,6 +180,7 @@ limitations under the License.
                     this.config.onDataLoaded(response, items, totalCount);
                 }
             } catch (error) {
+                if (this._destroyed) return;
                 console.error('Layer8MTable fetch error:', error);
                 this.hasError = true;
                 this.errorMessage = error.message || 'Failed to load data';

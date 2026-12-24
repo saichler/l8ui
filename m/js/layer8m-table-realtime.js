@@ -69,6 +69,7 @@ limitations under the License.
     Layer8MTable.prototype.destroy = function() {
         if (this._isLive()) Layer8DWebSocket.release(this._registerId, this);
         this._wsUnsubscribe = null;
+        this._destroyed = true;     // a fetch still on its way must not render
     };
 
 })();

@@ -250,6 +250,12 @@ limitations under the License.
                     }
                 } else if (input.type === 'number') {
                     formData[input.name] = parseFloat(input.value) || 0;
+                } else if (input.tagName === 'SELECT' && !input.name.includes('.__')) {
+                    // An enum is sent as its number, as desktop sends it: the server
+                    // refuses a number in a string. The parts of a compound field
+                    // (money, period) are read as they are below.
+                    const picked = input.value;
+                    formData[input.name] = picked === '' ? null : (/^-?\d+$/.test(picked) ? parseInt(picked, 10) : picked);
                 } else {
                     formData[input.name] = input.value;
                 }

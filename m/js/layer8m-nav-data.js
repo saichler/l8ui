@@ -42,6 +42,13 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
          * Load service data into a view (table, chart, kanban, etc.)
          */
         loadServiceData(serviceConfig) {
+            // Every service renders in the same container: the view of the
+            // service being left must stop, or its next live change paints its
+            // rows over this one's.
+            const previous = window._Layer8MNavActiveTable;
+            if (previous && typeof previous.destroy === 'function') previous.destroy();
+            setActiveTable(null);
+
             const container = document.getElementById('service-table-container');
             if (!container) return;
 
