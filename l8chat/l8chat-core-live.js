@@ -12,6 +12,8 @@
 //     a reset (ownership moved) asks for a snapshot
 //   - every 60 s a "latest only" ChatSync poll and a status re-read
 //   - presence heartbeat every 60 s, away after 5 idle minutes
+//   - a background load that fails (a chat service that is not up yet answers
+//     404) is logged and retried; it never rejects, see background()
 //   - a message without its push after 10 s is resent with the same messageId
 
 (function() {
@@ -27,6 +29,8 @@
     var AWAY_AFTER = 5 * 60000;
     var RESEND_AFTER = 10000;
     var POLL_MAX_IDS = 100;
+    var RETRY_FIRST = 2000;
+    var RETRY_MAX = 60000;
 
     var ONLINE = 1, AWAY = 2;
 
@@ -37,12 +41,38 @@
         this.away = false;
         this.threadConversationId = null;
         this.statusIds = [];
+        this.loads = {}; // name -> number of the newest background load
     }
+
+    // background runs a load nobody waits for. A failure is logged and the load
+    // is retried until it succeeds, 2 s apart growing to 60 s: a rejection that
+    // escaped here would reach the host's unhandledrejection handler, which may
+    // end the session. A newer load of the same name replaces the older one.
+    Live.prototype.background = function(name, load) {
+        var self = this;
+        var run = this.loads[name] = (this.loads[name] || 0) + 1;
+        var delay = RETRY_FIRST;
+        function attempt() {
+            if (self.loads[name] !== run) return;
+            load.call(self).catch(function(err) {
+                if (self.loads[name] !== run) return;
+                console.error('l8chat: loading ' + name + ' failed, retrying in ' + delay / 1000 + 's:', err);
+                setTimeout(attempt, delay);
+                delay = Math.min(delay * 2, RETRY_MAX);
+            });
+        }
+        attempt();
+    };
+
+    // watchConversations (re)registers "my conversations" in the background.
+    Live.prototype.watchConversations = function() {
+        this.background('conversations', this.registerConversations);
+    };
 
     Live.prototype.start = function() {
         var self = this;
-        this.registerConversations();
-        this.refreshPeers();
+        this.watchConversations();
+        this.background('peers', this.refreshPeers);
         this.heartbeat();
         ['mousemove', 'keydown', 'focus', 'touchstart'].forEach(function(evt) {
             window.addEventListener(evt, function() { self.activity(); }, { passive: true });
@@ -52,9 +82,9 @@
         this.timers.push(setInterval(function() { self.resend(); }, 2000));
     };
 
-    Live.prototype.hooks = function(refetch) {
+    Live.prototype.hooks = function(name, refetch) {
         var self = this;
-        return { onDetach: function() {}, onReconnect: function() { refetch.call(self); self.syncAll(); } };
+        return { onDetach: function() {}, onReconnect: function() { self.background(name, refetch); self.syncAll(); } };
     };
 
     Live.prototype.listen = function(id, modelType, fn) {
@@ -77,7 +107,7 @@
         var s = this.s;
         var self = this;
         return s.api.query('conv', 'select count(conversationId) from ChatConversation where members.userId=' + s.store.me,
-            { id: REG_CONV, owner: this, hooks: this.hooks(this.registerConversations) })
+            { id: REG_CONV, owner: this, hooks: this.hooks('conversations', this.registerConversations) })
             .then(function() { self.listen(REG_CONV, 'ChatConversation', self.onConversationPush); });
     };
 
@@ -89,7 +119,7 @@
                 .map(function(r) { return r.peerId; });
             return s.api.names(userIds).then(function() {
                 s.store.setPeers(rows);
-                self.registerStatuses(userIds);
+                self.background('statuses', function() { return this.registerStatuses(userIds); });
             });
         });
     };
@@ -101,7 +131,7 @@
         var ids = [s.store.me, s.tanto].concat(userIds).filter(function(id, i, all) { return id && all.indexOf(id) === i; });
         this.statusIds = ids.slice(0, 32);
         return s.api.query('stat', 'select * from ChatUserStatus where userId in ' + L8ChatApi.quoteList(this.statusIds),
-            { id: REG_STAT, owner: this, hooks: this.hooks(function() { this.registerStatuses(this.statusIds); }) })
+            { id: REG_STAT, owner: this, hooks: this.hooks('statuses', function() { return this.registerStatuses(this.statusIds); }) })
             .then(function(rows) {
                 rows.forEach(function(r) { s.store.applyStatus(r); });
                 self.listen(REG_STAT, 'ChatUserStatus', function(msg) {
@@ -117,7 +147,7 @@
         this.threadConversationId = conversationId;
         return s.api.query('msg', 'select * from ChatMessage where conversationId=' + conversationId +
             ' sort-by seq descending limit ' + PAGE + ' page 0',
-            { id: REG_THREAD, owner: this, hooks: this.hooks(function() { this.openThread(this.threadConversationId); }) })
+            { id: REG_THREAD, owner: this, hooks: this.hooks('thread', function() { return this.openThread(this.threadConversationId); }) })
             .then(function(list) {
                 s.store.openThread(conversationId, list, list.length >= PAGE);
                 self.listen(REG_THREAD, 'ChatMessage', self.onMessagePush);
@@ -169,7 +199,8 @@
     };
 
     // gapFill asks the owner for what was missed after the last applied push;
-    // snapshot asks for the current header and newest messages instead.
+    // snapshot asks for the current header and newest messages instead. A failed
+    // one is logged; the next poll sees the drift and asks again.
     Live.prototype.gapFill = function(conversationId, snapshot) {
         var s = this.s;
         var self = this;
@@ -178,7 +209,7 @@
         return s.api.query('sync', 'select * from ChatSync where conversationId=' + conversationId +
             ' and notifSeq>' + after + ' and lastMsgSeq=' + lastMsgSeq).then(function(rows) {
                 if (rows[0]) self.applySync(rows[0]);
-            });
+            }).catch(function(err) { console.error('l8chat: gap fill of ' + conversationId + ' failed:', err); });
     };
 
     Live.prototype.applySync = function(sync) {
@@ -226,9 +257,11 @@
                         if (server > last) self.gapFill(r.conversationId, false);
                         else if (server < last) self.gapFill(r.conversationId, true);
                     });
-                });
+                }).catch(function(err) { console.error('l8chat: poll failed:', err); });
         }
-        if (this.statusIds.length) this.registerStatuses(this.statusIds.filter(function(id) { return id !== s.store.me; }));
+        if (this.statusIds.length) {
+            this.background('statuses', function() { return this.registerStatuses(this.statusIds); });
+        }
     };
 
     // syncAll runs after a websocket reconnect: every shown conversation catches up.

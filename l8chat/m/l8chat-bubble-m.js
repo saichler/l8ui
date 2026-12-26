@@ -67,7 +67,7 @@
                 L8ChatMobile.render(this._panel, this._session, function() { self.close(); });
             }
             this._panel.classList.add('l8chat-m-open');
-            this._session.live.registerConversations();
+            this._session.live.watchConversations();
         },
 
         close: function() {

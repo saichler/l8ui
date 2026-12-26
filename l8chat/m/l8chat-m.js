@@ -63,7 +63,8 @@
         });
         L8ChatConvList.render(container.querySelector('.l8chat-m-convs'), session, {
             onOpen: function(conversationId) {
-                session.openConversation(conversationId).then(function() { show('thread'); });
+                session.openConversation(conversationId).then(function() { show('thread'); })
+                    .catch(session.report());
                 show('thread');
             }
         });

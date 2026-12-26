@@ -120,7 +120,7 @@
             this._panel.classList.add('l8chat-bubble-open');
             if (this._pos && !this.isMaximized()) this._place(this._pos);
             // Panel opened: the registrations may have been evicted by the page.
-            this._session.live.registerConversations();
+            this._session.live.watchConversations();
         },
 
         close: function() {
@@ -237,7 +237,7 @@
                 }
             });
             L8ChatConvList.render(convCol, session, {
-                onOpen: function(conversationId) { session.openConversation(conversationId); }
+                onOpen: function(conversationId) { session.openConversation(conversationId).catch(session.report()); }
             });
             L8ChatThread.render(this._panel.querySelector('.l8chat-col-thread'), session);
             collapsible(this._panel.querySelector('.l8chat-col-sidebar'), 'sidebar');

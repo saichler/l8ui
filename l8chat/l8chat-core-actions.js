@@ -32,6 +32,12 @@
         this.live.start();
     };
 
+    // report returns a catch handler that shows the user their action failed.
+    Session.prototype.report = function() {
+        var platform = this.platform;
+        return function(err) { platform.notifyError('Chat', err.message); };
+    };
+
     // ---- peers and conversations ----
 
     // tantoPeer is the pinned Tanto row, present before any conversation exists.

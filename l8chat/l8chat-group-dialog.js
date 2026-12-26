@@ -73,7 +73,7 @@
             request.then(function(users) {
                 available = users;
                 renderLists();
-            });
+            }).catch(session.report());
         }
 
         popup.show({

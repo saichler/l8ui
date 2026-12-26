@@ -53,7 +53,7 @@
         this.s.api.listUsers(ROWS).then(function(users) {
             self.padding = users;
             self.update();
-        });
+        }).catch(this.s.report());
         this.update();
     };
 
@@ -69,7 +69,7 @@
             self.s.api.searchUsers(text, 20).then(function(users) {
                 self.searchResults = users.filter(function(u) { return u.userId !== self.s.store.me; });
                 self.update();
-            });
+            }).catch(self.s.report());
         }, SEARCH_DELAY);
     };
 

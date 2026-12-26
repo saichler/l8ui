@@ -89,11 +89,11 @@
             var before = scroller.scrollHeight;
             self.s.loadOlder().then(function() {
                 scroller.scrollTop = scroller.scrollHeight - before;
-            });
+            }).catch(self.s.report());
         });
         this.el.querySelector('.l8chat-profile').addEventListener('change', function(e) {
             var thread = self.s.store.thread;
-            if (thread) self.s.setProfile(thread.conversationId, e.target.value);
+            if (thread) self.s.setProfile(thread.conversationId, e.target.value).catch(self.s.report());
         });
         L8ChatComposer.render(this.el.querySelector('.l8chat-composer-slot'), this.s);
         this.s.store.on('thread', function() { self.update(); });
