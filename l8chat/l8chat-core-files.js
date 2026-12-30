@@ -5,42 +5,53 @@
 //
 //     http://www.apache.org/licenses/LICENSE-2.0
 
-// L8ChatFiles - attachments over Layer8FileUpload (plan §5.6): files are
-// stored under the conversation's ID and only their metadata travels in the
-// message (ChatAttachment).
+// L8ChatFiles - attachments (ChatAttachment): a file travels in its message,
+// and the server stores it. Messages are listed without their files' content;
+// a read of one message by its ID returns it.
 
 (function() {
     'use strict';
 
-    // upload stores a file and returns its ChatAttachment.
-    function upload(file, conversationId) {
-        return Layer8FileUpload.upload(file, conversationId, 1).then(function(r) {
-            return { attachmentId: L8ChatApi.ids.uuid4(), storagePath: r.storagePath, fileName: r.fileName || file.name,
-                fileSize: r.fileSize || file.size, mimeType: r.mimeType || file.type, checksum: r.checksum || '' };
+    // read returns the ChatAttachment of a file the user picked, with its content.
+    function read(file) {
+        return Layer8FileUpload.readFile(file).then(function(content) {
+            if (!content) throw new Error(file.name + ' is empty');
+            return { attachmentId: L8ChatApi.ids.uuid4(), fileName: file.name, fileSize: file.size,
+                mimeType: file.type || 'application/octet-stream', content: content };
         });
     }
 
+    // download reads the message with its files and saves the index-th one.
+    function download(message, index, session) {
+        session.api.query('msg', 'select * from ChatMessage where conversationId=' + message.conversationId +
+            ' and messageId=' + message.messageId).then(function(list) {
+                var a = list[0] && list[0].attachments && list[0].attachments[index];
+                if (!a || !a.content) throw new Error('The file was not returned');
+                Layer8FileUpload.saveFile(a.content, a.mimeType, a.fileName);
+            }).catch(session.report());
+    }
+
     // chips renders a message's attachments, each with a Download action.
-    function chips(attachments) {
+    function chips(message, session) {
         var box = document.createElement('div');
         box.className = 'l8chat-attachments';
-        attachments.forEach(function(a) {
+        message.attachments.forEach(function(a, i) {
             var chip = document.createElement('span');
             chip.className = 'l8chat-chip';
             var size = a.fileSize ? ' (' + Layer8FileUpload.formatSize(Number(a.fileSize)) + ')' : '';
             chip.textContent = (a.fileName || 'file') + size + ' ';
-            var download = document.createElement('button');
-            download.className = 'l8chat-chip-action';
-            download.textContent = 'Download';
-            download.addEventListener('click', function() { Layer8FileUpload.download(a.storagePath, a.fileName); });
-            chip.appendChild(download);
+            var button = document.createElement('button');
+            button.className = 'l8chat-chip-action';
+            button.textContent = 'Download';
+            button.addEventListener('click', function() { download(message, i, session); });
+            chip.appendChild(button);
             box.appendChild(chip);
         });
         return box;
     }
 
     window.L8ChatFiles = {
-        upload: upload,
+        read: read,
         chips: chips
     };
 })();

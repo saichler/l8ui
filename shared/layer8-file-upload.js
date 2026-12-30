@@ -22,6 +22,10 @@ limitations under the License.
  *
  * Download:
  *   Layer8FileUpload.download(storagePath, fileName)
+ *
+ * Only the browser side, for a file that travels in a record's own request:
+ *   Layer8FileUpload.readFile(file).then(base64 => ...)
+ *   Layer8FileUpload.saveFile(base64, mimeType, fileName)
  */
 (function() {
     'use strict';
@@ -41,13 +45,11 @@ limitations under the License.
         MAX_FILE_SIZE: MAX_FILE_SIZE,
 
         /**
-         * Upload a file via the FileStore protobuf service.
+         * Read a file the user picked, up to MAX_FILE_SIZE.
          * @param {File} file - Browser File object
-         * @param {string} [documentId] - For storage path organization
-         * @param {number} [version] - Version number (default 1)
-         * @returns {Promise<{storagePath, fileName, fileSize, mimeType, checksum}>}
+         * @returns {Promise<string>} The file's data in base64
          */
-        upload: function(file, documentId, version) {
+        readFile: function(file) {
             return new Promise(function(resolve, reject) {
                 if (!file) {
                     reject(new Error('No file provided'));
@@ -67,37 +69,69 @@ limitations under the License.
                     for (var i = 0; i < bytes.length; i++) {
                         binary += String.fromCharCode(bytes[i]);
                     }
-                    var base64 = btoa(binary);
-
-                    var body = {
-                        fileName: file.name,
-                        mimeType: file.type || 'application/octet-stream',
-                        fileData: base64
-                    };
-                    if (documentId) body.documentId = documentId;
-                    if (version) body.version = version;
-
-                    fetch(getEndpoint(), {
-                        method: 'POST',
-                        headers: getHeaders(),
-                        body: JSON.stringify(body)
-                    }).then(function(response) {
-                        if (!response.ok) {
-                            return response.text().then(function(text) {
-                                throw new Error(text || 'Upload failed');
-                            });
-                        }
-                        return response.json();
-                    }).then(function(data) {
-                        resolve(data);
-                    }).catch(function(err) {
-                        reject(err);
-                    });
+                    resolve(btoa(binary));
                 };
                 reader.onerror = function() {
                     reject(new Error('Failed to read file'));
                 };
                 reader.readAsArrayBuffer(file);
+            });
+        },
+
+        /**
+         * Save a file to the user's disk through the browser's download.
+         * @param {string} base64 - The file's data
+         * @param {string} mimeType
+         * @param {string} fileName
+         */
+        saveFile: function(base64, mimeType, fileName) {
+            var binary = atob(base64);
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+
+            var blob = new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = fileName || 'download';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        },
+
+        /**
+         * Upload a file via the FileStore protobuf service.
+         * @param {File} file - Browser File object
+         * @param {string} [documentId] - For storage path organization
+         * @param {number} [version] - Version number (default 1)
+         * @returns {Promise<{storagePath, fileName, fileSize, mimeType, checksum}>}
+         */
+        upload: function(file, documentId, version) {
+            return Layer8FileUpload.readFile(file).then(function(base64) {
+                var body = {
+                    fileName: file.name,
+                    mimeType: file.type || 'application/octet-stream',
+                    fileData: base64
+                };
+                if (documentId) body.documentId = documentId;
+                if (version) body.version = version;
+
+                return fetch(getEndpoint(), {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify(body)
+                });
+            }).then(function(response) {
+                if (!response.ok) {
+                    return response.text().then(function(text) {
+                        throw new Error(text || 'Upload failed');
+                    });
+                }
+                return response.json();
             });
         },
 
@@ -130,23 +164,7 @@ limitations under the License.
                     throw new Error('No file data in response');
                 }
 
-                var binary = atob(data.fileData);
-                var bytes = new Uint8Array(binary.length);
-                for (var i = 0; i < binary.length; i++) {
-                    bytes[i] = binary.charCodeAt(i);
-                }
-
-                var mimeType = data.mimeType || 'application/octet-stream';
-                var blob = new Blob([bytes], { type: mimeType });
-                var url = URL.createObjectURL(blob);
-                var link = document.createElement('a');
-                link.href = url;
-                link.download = fileName || data.fileName || 'download';
-                link.style.display = 'none';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
+                Layer8FileUpload.saveFile(data.fileData, data.mimeType, fileName || data.fileName);
             }).catch(function(err) {
                 console.error('File download error:', err);
                 if (typeof Layer8DPopup !== 'undefined') {

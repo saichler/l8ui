@@ -202,7 +202,7 @@
         }
         div.appendChild(meta);
         div.appendChild(body);
-        if (m.attachments && m.attachments.length) div.appendChild(L8ChatFiles.chips(m.attachments));
+        if (m.attachments && m.attachments.length) div.appendChild(L8ChatFiles.chips(m, this.s));
         if (m.body) div.appendChild(copyButton(m, body));
         return div;
     };

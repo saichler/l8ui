@@ -6,7 +6,7 @@
 //     http://www.apache.org/licenses/LICENSE-2.0
 
 // L8ChatComposer - the message box: Enter sends, Shift+Enter adds a line, the
-// paperclip uploads files that are sent with the next message (plan §6.7).
+// paperclip picks files that are sent in the next message (plan §6.7).
 
 (function() {
     'use strict';
@@ -40,13 +40,12 @@
         });
         this.el.querySelector('.l8chat-attach').addEventListener('click', function() { fileInput.click(); });
         fileInput.addEventListener('change', function() {
-            var thread = self.s.store.thread;
-            if (!thread) return;
+            if (!self.s.store.thread) return;
             Array.prototype.forEach.call(fileInput.files, function(file) {
-                L8ChatFiles.upload(file, thread.conversationId).then(function(attachment) {
+                L8ChatFiles.read(file).then(function(attachment) {
                     self.attachments.push(attachment);
                     self.updateFiles();
-                }).catch(function(err) { self.s.platform.notifyError('Upload failed', err.message); });
+                }).catch(function(err) { self.s.platform.notifyError('Attach failed', err.message); });
             });
             fileInput.value = '';
         });
